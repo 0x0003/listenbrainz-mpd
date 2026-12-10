@@ -24,13 +24,13 @@ systemd = ["dep:sd-notify"]
 anyhow = "1.0.104"
 bytes = "1.12.1"
 clap = { version = "4.6.6", features = ["cargo", "derive"] }
-dirs = "6.0.0"
+dirs = "7.0.0"
 mpd_client = "1.4.1"
 reqwest = { version = "0.13.4", features = [
     "json",
     "query",
 ], default-features = false }
-rusqlite = "0.40.2"
+rusqlite = "0.43.0"
 sd-notify = { version = "0.5.0", optional = true }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = { version = "1.0.151", features = ["raw_value"] }
@@ -42,7 +42,6 @@ tokio = { version = "1.53.1", features = [
     "signal",
     "sync",
 ] }
-tokio-stream = "0.1.19"
 toml = "1.1.4"
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
