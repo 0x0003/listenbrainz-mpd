@@ -78,8 +78,8 @@ fn open_cache_file(config: &Configuration) -> Result<Connection> {
 
     debug!(?cache_file, "opening submission cache");
 
-    // Ensure the cache directory exists so that the database file can be created if
-    // necessary
+    // Ensure the cache directory exists so that the database file can be
+    // created if necessary
     if let Some(cache_file_dir) = cache_file.parent() {
         debug!(
             ?cache_file_dir,
@@ -101,8 +101,9 @@ fn open_cache_file(config: &Configuration) -> Result<Connection> {
             })?;
     }
 
-    // If the cache file location is not explicitly set and the cache file exists at
-    // the old location but not at the new default location, attempt to move it
+    // If the cache file location is not explicitly set and the cache file
+    // exists at the old location but not at the new default location, attempt
+    // to move it
     if config.cache_file.is_none() && !cache_file.is_file() && legacy_path.is_file() {
         debug!(old = ?legacy_path, new = ?cache_file, "attempting to move submission cache file");
         match fs::rename(&legacy_path, cache_file) {

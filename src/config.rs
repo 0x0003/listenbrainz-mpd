@@ -95,8 +95,8 @@ pub fn load(path: Option<PathBuf>) -> Result<Configuration> {
         bail!("`mpd.password_file` cannot be set when `mpd.password` is also set");
     }
 
-    // The token can be specified using the LISTENBRAINZ_TOKEN environment variable,
-    // which takes precedence over the configuration file
+    // The token can be specified using the LISTENBRAINZ_TOKEN environment
+    // variable, which takes precedence over the configuration file
     if let Some(token) = env_var("LISTENBRAINZ_TOKEN")? {
         debug!("found token in environment variable");
         config.submission.token = Some(token);
@@ -134,9 +134,9 @@ pub fn load(path: Option<PathBuf>) -> Result<Configuration> {
 
     // Keep track of where the host/address value is from
     let (address, address_from_config) = if let Some(mut host) = env_var("MPD_HOST")? {
-        // The env var host can optionally contain the server password in the format
-        // `password@host`. This value needs to be distinguished from an abstract Unix
-        // socket address (linux only).
+        // The env var host can optionally contain the server password in the
+        // format `password@host`. This value needs to be distinguished from an
+        // abstract Unix socket address (linux only).
         if let Some((password, rem)) = host.split_once('@')
             && !password.is_empty()
         {
@@ -173,8 +173,8 @@ pub fn load(path: Option<PathBuf>) -> Result<Configuration> {
         config.mpd.password = Some(password.trim().to_owned());
     }
 
-    // Parse the MPD_PORT environment variable, which may override the port from the
-    // configuration
+    // Parse the MPD_PORT environment variable, which may override the port from
+    // the configuration
     let mpd_port = env_var("MPD_PORT")?
         .map(|p| {
             p.parse::<NonZero<u16>>()
@@ -214,8 +214,8 @@ pub fn load(path: Option<PathBuf>) -> Result<Configuration> {
 
         'resolve: {
             if address_from_config {
-                // In the config file, the address value may optionally contain the
-                // port
+                // In the config file, the address value may optionally contain
+                // the port
                 match address.to_socket_addrs() {
                     Ok(addrs) => {
                         trace!(?addrs, "resolved with included port");
@@ -282,8 +282,8 @@ pub fn create_default_config() -> Result<()> {
             .with_context(|| format!("Failed to create config directories at: {}", p.display()))?;
     }
 
-    // Create the actual config file and write the contents into it, but only if it
-    // does not already exist
+    // Create the actual config file and write the contents into it, but only if
+    // it does not already exist
     let mut file_options = File::options();
 
     #[cfg(unix)]

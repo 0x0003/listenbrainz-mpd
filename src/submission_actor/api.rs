@@ -141,10 +141,10 @@ fn metadata_from_song(config: &Configuration, song: Song) -> Option<TrackMetadat
         return None;
     };
 
-    // The LB API expects a single artist string for mapping purposes, but MPD may
-    // return multiple values for the artist field, so join the artists into a
-    // single string if necessary, but also submit the separate artist names as part
-    // of the `additional_info` element
+    // The LB API expects a single artist string for mapping purposes, but MPD
+    // may return multiple values for the artist field, so join the artists into
+    // a single string if necessary, but also submit the separate artist names
+    // as part of the `additional_info` element
     let Some(artist_names) = tags.remove(&Tag::Artist) else {
         warn!(track = song, "cannot submit track without artist tag");
         return None;
@@ -211,8 +211,9 @@ fn concat_artists(artists: &[String]) -> String {
         [] => panic!("invalid artist credit"),
         [artist] => artist.to_owned(),
         [head @ .., last] => {
-            // If there is more than one artist, the final two artists are separated by an
-            // ampersand, while all others preceding that are separated by commas
+            // If there is more than one artist, the final two artists are
+            // separated by an ampersand, while all others preceding that are
+            // separated by commas
             let mut out = head.join(", ");
             write!(out, " & {last}").unwrap();
             out

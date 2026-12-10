@@ -287,13 +287,14 @@ async fn handle_state_change(
     let same_song = is_same_song(state.song.as_ref(), new_song.as_ref());
 
     if same_song && state.play_state == new_play_state {
-        // Apply a heuristic to guess when a single track is being played on repeat.
+        // Apply a heuristic to guess when a single track is being played on
+        // repeat.
         if is_same_track_on_repeat(&new_status) && state.listen_submitted {
             trace!("same track is being played on repeat");
             start_new_listen(new_song.as_ref(), state, &new_play_state, http_actor);
         } else {
-            // Nothing relevant changed. This happens when player options like shuffling are
-            // changed.
+            // Nothing relevant changed. This happens when player options like
+            // shuffling are changed.
             trace!("nothing changed");
         }
     } else if same_song {
@@ -303,15 +304,15 @@ async fn handle_state_change(
             state.listen_started = Instant::now();
             state.listen_finished = Box::pin(sleep(state.listen_required));
         } else if state.play_state == PlayState::Playing && new_play_state == PlayState::Paused {
-            // Paused playing, subtract the elapsed time from the required listen
-            // duration
+            // Paused playing, subtract the elapsed time from the required
+            // listen duration
             let played = state.listen_started.elapsed();
             let remaining = state.listen_required.saturating_sub(played);
             trace!(?played, ?remaining, "paused");
             state.listen_required = remaining;
         } else if state.play_state != PlayState::Stopped && new_play_state == PlayState::Stopped {
-            // Stopped playing entirely. If the playback starts again with the same
-            // song, count it as a new listen
+            // Stopped playing entirely. If the playback starts again with the
+            // same song, count it as a new listen
             trace!("stopped");
             state.listen_submitted = false;
             state.listen_required = required_time_for_song(new_song.as_ref());
@@ -489,15 +490,15 @@ fn is_same_song(a: Option<&SongInQueue>, b: Option<&SongInQueue>) -> bool {
 ///   - "Repeat" mode is enabled and there is only a single track in the play
 ///     queue
 fn is_same_track_on_repeat(status: &Status) -> bool {
-    // Check if the elapsed time is very close to the start of the track. We cannot
-    // just check for the time going to zero because the server sending the idle
-    // notification and us requesting the new state introduces latency.
+    // Check if the elapsed time is very close to the start of the track. We
+    // cannot just check for the time going to zero because the server sending
+    // the idle notification and us requesting the new state introduces latency.
     // Then apply the rules to detect the situations listed above. This may
-    // interpret seeking to the very beginning of the current track as starting a
-    // new listen, but this is unavoidable.
+    // interpret seeking to the very beginning of the current track as starting
+    // a new listen, but this is unavoidable.
     let (Some(elapsed), Some(duration)) = (status.elapsed, status.duration) else {
-        // The length heuristic cannot be applied if the elapsed time and total duration
-        // aren't known.
+        // The length heuristic cannot be applied if the elapsed time and total
+        // duration aren't known.
         return false;
     };
 
