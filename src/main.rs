@@ -292,6 +292,25 @@ async fn handle_state_change(
         if is_same_track_on_repeat(&new_status) && state.listen_submitted {
             trace!("same track is being played on repeat");
             start_new_listen(new_song.as_ref(), state, &new_play_state, http_actor);
+        } else if state.song.as_ref().unwrap().song.duration.is_none()
+            && new_song.as_ref().unwrap().song.duration.is_some()
+            && !state.listen_submitted
+        {
+            // If the duration was previously unknown and the last state update
+            // included a duration, update the required listen time. This
+            // happens with streamed tracks, where MPD does not know the
+            // duration in advance and the first state update may be received
+            // before the duration has been obtained.
+            //
+            // Unwrapping here and in the condition is OK because the
+            // `is_same_song` check already requires that both values are
+            // `Some`.
+            state.listen_required = required_time_for_song(new_song.as_ref());
+            state.listen_finished = Box::pin(sleep(state.listen_required));
+            debug!(
+                new_required_listen_time = ?state.listen_required,
+                "unknown song duration was updated"
+            );
         } else {
             // Nothing relevant changed. This happens when player options like
             // shuffling are changed.
