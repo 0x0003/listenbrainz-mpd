@@ -344,7 +344,7 @@ async fn handle_state_change(
             state.listen_submitted = false;
             state.listen_required = required_listen_time(state.song_duration);
         }
-    } else {
+    } else if state.song.is_some() || new_song.is_some() {
         // The song changed
         start_new_listen(
             new_song.as_ref(),
