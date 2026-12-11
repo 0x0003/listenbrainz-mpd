@@ -168,6 +168,8 @@ struct State {
     /// `true` if a listen record for the current song has already been
     /// submitted.
     listen_submitted: bool,
+    /// `true` if a "Now Playing" event has been submitted for the current song.
+    now_playing_submitted: bool,
     /// Counter for completed listens
     completed_listens: u64,
 }
@@ -201,6 +203,7 @@ async fn run(
         listen_required,
         listen_finished: Box::pin(sleep(listen_required)),
         listen_submitted: false,
+        now_playing_submitted: false,
         completed_listens: 0,
     };
 
@@ -210,6 +213,7 @@ async fn run(
     // Send initial now_playing if we start while a song is playing
     if let Some(song) = &state.song
         && state.play_state == PlayState::Playing
+        && has_sufficient_metadata(song)
     {
         debug!(
             song = %song.song.url,
@@ -217,6 +221,7 @@ async fn run(
             "starting with initial song"
         );
         http_actor.now_playing(song.song.clone());
+        state.now_playing_submitted = true;
     }
 
     debug!("entering main loop");
@@ -298,15 +303,15 @@ async fn handle_state_change(
                 new_status.duration,
                 state,
                 &new_play_state,
-                http_actor,
+                &http_actor,
             );
         } else if state.song_duration.is_none()
             && new_status.duration.is_some()
             && !state.listen_submitted
         {
             // If the duration was previously unknown and the last state update
-            // included a duration, update the required listen time. This
-            // happens with streamed tracks, where MPD does not know the
+            // included a duration, update the required listen time. This may
+            // happen with streamed tracks, where MPD does not know the
             // duration in advance and the first state update may be received
             // before the duration has been obtained.
             //
@@ -319,10 +324,17 @@ async fn handle_state_change(
                 new_required_listen_time = ?state.listen_required,
                 "unknown song duration was updated"
             );
-        } else {
-            // Nothing relevant changed. This happens when player options like
-            // shuffling are changed.
-            trace!("nothing changed");
+        }
+
+        // For streamed tracks, the Now Playing event may not have been
+        // submitted immediately since the metadata might not yet have been
+        // known.
+        if let Some(new_song) = &new_song
+            && !state.now_playing_submitted
+            && has_sufficient_metadata(new_song)
+        {
+            http_actor.now_playing(new_song.song.clone());
+            state.now_playing_submitted = true;
         }
     } else if same_song {
         if state.play_state != PlayState::Playing && new_play_state == PlayState::Playing {
@@ -351,7 +363,7 @@ async fn handle_state_change(
             new_status.duration,
             state,
             &new_play_state,
-            http_actor,
+            &http_actor,
         );
     }
 
@@ -367,7 +379,7 @@ fn start_new_listen(
     duration: Option<Duration>,
     state: &mut State,
     new_play_state: &PlayState,
-    http_actor: SubmissionActor,
+    http_actor: &SubmissionActor,
 ) {
     let required_playtime = required_listen_time(duration);
     debug!(
@@ -382,11 +394,14 @@ fn start_new_listen(
     state.listen_required = required_playtime;
     state.listen_finished = Box::pin(sleep(required_playtime));
     state.listen_submitted = false;
+    state.now_playing_submitted = false;
 
     if let Some(song) = &new_song
         && *new_play_state == PlayState::Playing
+        && has_sufficient_metadata(song)
     {
         http_actor.now_playing(song.song.clone());
+        state.now_playing_submitted = true;
     }
 }
 
@@ -564,6 +579,11 @@ fn required_listen_time(duration: Option<Duration>) -> Duration {
         debug!("unknown duration, falling back to default");
         MAX_REQUIRED_LISTEN_TIME
     }
+}
+
+/// Determine if the song has enough metadata to be scrobble-able.
+fn has_sufficient_metadata(song: &SongInQueue) -> bool {
+    song.song.title().is_some() && !song.song.artists().is_empty()
 }
 
 fn song_url(s: Option<&Song>) -> &str {
