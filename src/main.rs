@@ -151,6 +151,8 @@ struct State {
     play_state: PlayState,
     /// The current playing song, if any.
     song: Option<SongInQueue>,
+    /// The duration of the song.
+    song_duration: Option<Duration>,
     /// The point in time at which the current listen segment was started. This
     /// is used to calculate the real elapsed time when processing
     /// pauses/unpauses.
@@ -183,8 +185,7 @@ async fn run(
 ) -> Result<()> {
     // Setup initial state
     let (status, song) = get_status_and_song(&mpd_client).await?;
-
-    let listen_required = required_time_for_song(song.as_ref());
+    let listen_required = required_listen_time(status.duration);
 
     // Subscribe to the client-to-client channel used for feedback
     mpd_client
@@ -194,6 +195,7 @@ async fn run(
     let mut state = State {
         play_state: status.state,
         song,
+        song_duration: status.duration,
         listen_started: Instant::now(),
         listen_timestamp: SystemTime::now(),
         listen_required,
@@ -291,9 +293,15 @@ async fn handle_state_change(
         // repeat.
         if is_same_track_on_repeat(&new_status) && state.listen_submitted {
             trace!("same track is being played on repeat");
-            start_new_listen(new_song.as_ref(), state, &new_play_state, http_actor);
-        } else if state.song.as_ref().unwrap().song.duration.is_none()
-            && new_song.as_ref().unwrap().song.duration.is_some()
+            start_new_listen(
+                new_song.as_ref(),
+                new_status.duration,
+                state,
+                &new_play_state,
+                http_actor,
+            );
+        } else if state.song_duration.is_none()
+            && new_status.duration.is_some()
             && !state.listen_submitted
         {
             // If the duration was previously unknown and the last state update
@@ -305,7 +313,7 @@ async fn handle_state_change(
             // Unwrapping here and in the condition is OK because the
             // `is_same_song` check already requires that both values are
             // `Some`.
-            state.listen_required = required_time_for_song(new_song.as_ref());
+            state.listen_required = required_listen_time(new_status.duration);
             state.listen_finished = Box::pin(sleep(state.listen_required));
             debug!(
                 new_required_listen_time = ?state.listen_required,
@@ -334,11 +342,17 @@ async fn handle_state_change(
             // same song, count it as a new listen
             trace!("stopped");
             state.listen_submitted = false;
-            state.listen_required = required_time_for_song(new_song.as_ref());
+            state.listen_required = required_listen_time(state.song_duration);
         }
     } else {
         // The song changed
-        start_new_listen(new_song.as_ref(), state, &new_play_state, http_actor);
+        start_new_listen(
+            new_song.as_ref(),
+            new_status.duration,
+            state,
+            &new_play_state,
+            http_actor,
+        );
     }
 
     state.play_state = new_play_state;
@@ -350,17 +364,19 @@ async fn handle_state_change(
 /// Start the progress on a new listen and send a "Now playing" notification.
 fn start_new_listen(
     new_song: Option<&SongInQueue>,
+    duration: Option<Duration>,
     state: &mut State,
     new_play_state: &PlayState,
     http_actor: SubmissionActor,
 ) {
-    let required_playtime = required_time_for_song(new_song);
+    let required_playtime = required_listen_time(duration);
     debug!(
         song = song_url(new_song.map(|s| &s.song)),
         ?required_playtime,
         "song changed"
     );
 
+    state.song_duration = duration;
     state.listen_started = Instant::now();
     state.listen_timestamp = SystemTime::now();
     state.listen_required = required_playtime;
@@ -536,17 +552,16 @@ async fn get_status_and_song(client: &Client) -> Result<(Status, Option<SongInQu
 
 /// Calculate the required listen duration for the given song to count as a
 /// completed ListenBrainz listen.
-fn required_time_for_song(song: Option<&SongInQueue>) -> Duration {
-    if let Some(s) = song {
-        if let Some(song_duration) = s.song.duration {
-            // A song counts as listened if either half its duration or
-            // MAX_REQUIRED_LISTEN_TIME, whichever is lower, was listened to
-            cmp::min(song_duration / 2, MAX_REQUIRED_LISTEN_TIME)
-        } else {
-            warn!("song with unknown duration, assuming 4 minutes listen time");
-            MAX_REQUIRED_LISTEN_TIME
-        }
+///
+/// A song counts as listened if either half its duration or
+/// [`MAX_REQUIRED_LISTEN_TIME`], whichever is lower, was listened to.
+fn required_listen_time(duration: Option<Duration>) -> Duration {
+    if let Some(duration) = duration
+        && !duration.is_zero()
+    {
+        cmp::min(duration / 2, MAX_REQUIRED_LISTEN_TIME)
     } else {
+        debug!("unknown duration, falling back to default");
         MAX_REQUIRED_LISTEN_TIME
     }
 }
