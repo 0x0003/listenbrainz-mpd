@@ -1,3 +1,10 @@
+# 2.6.1 (2026-12-12)
+
+ - Fix streamed songs (i.e. not a file in the MPD library) not getting their duration handled correctly, resulting in the default scrobble timer of four minutes ([#48](https://codeberg.org/elomatreb/listenbrainz-mpd/issues/48), thanks to [GioF71](https://codeberg.org/GioF71)).
+   As a consequence of the four minute default timer, songs with a total duration less than that would not be scrobbled at all.
+ - Fix streamed songs not reliably generating a Now Playing event due to a race condition involving missing metadata.
+ - Dependency updates.
+
 # 2.6.0 (2026-08-25)
 
  - **Potentially breaking change**: Change the behavior of the `MPD_HOST` environment variable to match the behavior of mpc.
